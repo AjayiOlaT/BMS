@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Business Model Canvas</title>
+    <!-- Load Tailwind CSS for quick styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load jsPDF and html2canvas for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* Define your color scheme */
+        :root {
+            --color-primary-red: #D9000D;
+            --color-primary-blue: #003366;
+            --color-text-dark: #333333;
+            --color-text-light: #555555;
+            --color-border: #D1D5DB; /* gray-300 */
+            --color-bg-light: #F9FAFB; /* gray-50 */
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #F3F4F6; /* gray-100 */
+        }
+        
+        /* Main BMC Grid Layout */
+        #bmc-container {
+            max-width: 1400px;
+            margin: 20px auto;
+            border: 2px solid var(--color-border);
+            background: #ffffff;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        .bmc-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: auto auto; /* Two main rows */
+            min-height: 80vh;
+        }
+
+        .bmc-block {
+            padding: 1rem;
+            border-right: 1px solid var(--color-border);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            flex-direction: column;
+            background-color: var(--color-bg-light);
+        }
+        
+        /* Grid Area Definitions */
+        #key-partners { 
+            grid-column: 1 / 2;
+            grid-row: 1 / 3;
+        }
+        #key-activities { 
+            grid-column: 2 / 3;
+            grid-row: 1 / 2;
+        }
+        #key-resources { 
+            grid-column: 2 / 3;
+            grid-row: 2 / 3;
+        }
+        #value-proposition { 
+            grid-column: 3 / 4;
+            grid-row: 1 / 3;
+            background-color: #FEF2F2; /* Light red */
+            border-left: 1px solid var(--color-border);
+        }
+        #customer-relationships { 
+            grid-column: 4 / 5;
+            grid-row: 1 / 2;
+        }
+        #channels { 
+            grid-column: 4 / 5;
+            grid-row: 2 / 3;
+        }
+        #customer-segments { 
+            grid-column: 5 / 6;
+            grid-row: 1 / 3;
+            border-right: none;
+        }
+        #cost-structure {
+            grid-column: 1 / 3;
+            grid-row: 3 / 4;
+            border-bottom: none;
+        }
+        #revenue-streams {
+            grid-column: 3 / 6;
+            grid-row: 3 / 4;
+            border-right: none;
+            border-bottom: none;
+        }
+
+        /* Block Header */
+        .bmc-title {
+            font-size: 1.125rem; /* text-lg */
+            font-weight: 700;
+            color: var(--color-primary-blue);
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        /* Make the text part of the title editable, not the icon */
+        .bmc-title span {
+            cursor: text;
+        }
+
+        /* Make content area fill space */
+        .bmc-content {
+            flex-grow: 1;
+            font-size: 0.9rem;
+            color: var(--color-text-dark);
+            min-height: 100px;
+            padding: 0.5rem;
+            background: #ffffff;
+            border-radius: 4px;
+            border: 1px solid #E5E7EB;
+            cursor: text;
+        }
+        
+        /* Placeholder styling */
+        .bmc-content:empty::before {
+            content: "Click to start typing...";
+            color: #9CA3AF; /* gray-400 */
+            font-style: italic;
+        }
+
+        /* Button Styling */
+        .download-btn {
+            background-color: var(--color-primary-red);
+            color: white;
+            font-weight: 600;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(217, 0, 13, 0.2);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .download-btn:hover {
+            background-color: #B2000B;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(217, 0, 13, 0.25);
+        }
+        .download-btn:disabled {
+            background-color: #F87171;
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* Hide icon when printing */
+        @media print {
+            .no-print {
+                display: none;
+            }
+            body {
+                background-color: #ffffff;
+            }
+            #bmc-container {
+                box-shadow: none;
+                border: 1px solid #000;
+                margin: 0;
+            }
+            .bmc-block {
+                border-color: #000;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto mb-6 flex justify-between items-center">
+        <h1 class="text-3xl font-bold" style="color: var(--color-primary-blue); cursor: text;" contenteditable="true">Interactive Business Model Canvas</h1>
+        <button id="download-btn" class="download-btn no-print">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block -mt-1 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Download as PDF
+        </button>
+    </div>
+
+    <!-- The Business Model Canvas Container -->
+    <div id="bmc-container">
+        <div class="bmc-grid">
+            
+            <div id="key-partners" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                    <span contenteditable="true">Key Partners</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+            
+            <div id="key-activities" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002-2h2a2 2 0 002 2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                    <span contenteditable="true">Key Activities</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="key-resources" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-10a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                    <span contenteditable="true">Key Resources</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="value-proposition" class="bmc-block">
+                <h3 class="bmc-title" style="color: var(--color-primary-red);">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" /></svg>
+                    <span contenteditable="true">Value Proposition</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="customer-relationships" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+                    <span contenteditable="true">Customer Relationships</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="channels" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+                    <span contenteditable="true">Channels</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="customer-segments" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                    <span contenteditable="true">Customer Segments</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="cost-structure" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 8h6m-5 0a3 3 0 110 6H9l-1.414-1.414A2 2 0 016 11.172V7a2 2 0 012-2z" /></svg>
+                    <span contenteditable="true">Cost Structure</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+            <div id="revenue-streams" class="bmc-block">
+                <h3 class="bmc-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 no-print" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                    <span contenteditable="true">Revenue Streams</span>
+                </h3>
+                <div class="bmc-content" contenteditable="true"></div>
+            </div>
+
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const downloadBtn = document.getElementById('download-btn');
+            const bmcContainer = document.getElementById('bmc-container');
+
+            // --- PDF Export Logic ---
+            downloadBtn.addEventListener('click', async () => {
+                // Disable button to prevent multiple clicks
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = 'Generating...';
+
+                try {
+                    // Use html2canvas to capture the BMC container
+                    const canvas = await html2canvas(bmcContainer, {
+                        scale: 2, // Improve resolution
+                        useCORS: true,
+                        logging: false
+                    });
+
+                    // Get image data from canvas
+                    const imgData = canvas.toDataURL('image/png');
+
+                    // Initialize jsPDF
+                    // We'll use A4 landscape (297mm wide x 210mm high)
+                    const pdf = new jspdf.jsPDF({
+                        orientation: 'landscape',
+                        unit: 'mm',
+                        format: 'a4'
+                    });
+
+                    const pdfWidth = 297; // A4 landscape width
+                    const pdfHeight = 210; // A4 landscape height
+                    
+                    // Calculate image dimensions to fit PDF page
+                    const imgProps = pdf.getImageProperties(imgData);
+                    const imgRatio = imgProps.height / imgProps.width;
+                    let finalImgWidth = pdfWidth;
+                    let finalImgHeight = pdfWidth * imgRatio;
+
+                    // If height is still too large, scale down by height
+                    if (finalImgHeight > pdfHeight) {
+                        finalImgHeight = pdfHeight;
+                        finalImgWidth = pdfHeight / imgRatio;
+                    }
+                    
+                    // Center the image on the PDF page
+                    const x = (pdfWidth - finalImgWidth) / 2;
+                    const y = (pdfHeight - finalImgHeight) / 2;
+
+                    // Add the image to the PDF
+                    pdf.addImage(imgData, 'PNG', x, y, finalImgWidth, finalImgHeight);
+                    
+                    // Trigger the download
+                    pdf.save('QuickEats_Business_Model_Canvas.pdf');
+
+                } catch (error) {
+                    console.error("Error generating PDF:", error);
+                    alert("An error occurred while generating the PDF. Please try again.");
+                } finally {
+                    // Re-enable the button
+                    downloadBtn.disabled = false;
+                    downloadBtn.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block -mt-1 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Download as PDF
+                    `;
+                }
+            });
+
+            // --- Placeholder Logic for Content Areas ---
+            const contentAreas = document.querySelectorAll('.bmc-content');
+            
+            contentAreas.forEach(area => {
+                // Set initial state
+                if (area.textContent.trim() === '') {
+                    area.innerHTML = ''; // Clear any whitespace
+                }
+
+                area.addEventListener('focus', () => {
+                    if (area.textContent.trim() === "Click to start typing...") {
+                        area.textContent = '';
+                        area.style.color = 'var(--color-text-dark)';
+                        area.style.fontStyle = 'normal';
+                    }
+                });
+
+                area.addEventListener('blur', () => {
+                    if (area.textContent.trim() === '') {
+                        area.textContent = ''; // Reset to trigger placeholder
+                        area.style.color = ''; // Reset styles
+                        area.style.fontStyle = '';
+                    }
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>
